@@ -2,14 +2,15 @@
 
 A supervised machine-learning project that predicts **annual medical insurance charges (USD)** from demographic and lifestyle characteristics, built with **Multiple Linear Regression**.
 
-The workflow intentionally follows the classic regression-notebook structure — load → understand → clean → EDA → feature selection → split → train → interpret → predict → evaluate → residual analysis → conclusion — but adds the rigor expected in a portfolio piece: cross-validation, VIF/p-value checks, adjusted R², residual diagnostics, and a saved, reusable model.
+The workflow intentionally follows the classic regression-notebook structure — load → understand → clean → EDA → feature selection → split → train → interpret → predict → evaluate → residual analysis → conclusion — but adds the rigor expected in a portfolio piece: cross-validation, VIF/p-value checks, adjusted R², residual diagnostics, a saved reusable model, and a tuned Random Forest benchmark.
 
 ---
 
 ## Project Overview
 
 - **Type:** Supervised Learning — Regression
-- **Algorithm:** Multiple Linear Regression (with one engineered interaction term)
+- **Primary model:** Multiple Linear Regression (with one engineered interaction term)
+- **Benchmark:** Tuned Random Forest (see [Random Forest Comparison](#random-forest-comparison))
 - **Target:** `charges` — annual medical insurance cost (USD)
 - **Dataset:** [Medical Cost Personal Dataset](https://www.kaggle.com/datasets/mirichoi0218/insurance) (Brett Lantz, *Machine Learning with R*)
 - **Tools:** Python, Pandas, NumPy, Matplotlib, Seaborn, SciPy, Scikit-learn, Joblib
@@ -50,7 +51,8 @@ No missing values. The target is right-skewed (skewness ≈ 1.52), which shows u
 12. **Visualization** — actual vs predicted
 13. **Residual analysis** — residual plot, histogram, Q-Q plot, Shapiro-Wilk
 14. **Custom prediction & persistence** — save/reload with Joblib, predict new people
-15. **Conclusion**
+15. **Random Forest comparison** — default vs tuned RF against the linear baseline
+16. **Conclusion**
 
 ---
 
@@ -143,6 +145,32 @@ The residuals fan out at higher predictions (**heteroscedasticity**) and fail th
 
 ---
 
+## Random Forest Comparison
+
+To test whether a non-linear model can beat the interpretable linear baseline, the notebook also benchmarks a **Random Forest** on the same split and features. Two versions are evaluated: an untuned 300-tree forest and a 5-fold `GridSearchCV`-tuned forest.
+
+| Model | Test R² | MAE | RMSE | MAPE | 5-fold CV R² |
+|---|---|---|---|---|---|
+| Linear Regression | 0.8834 | USD 2,828.54 | USD 4,629.25 | **27.70%** | 0.8211 ± 0.0270 |
+| Random Forest (default) | 0.8719 | USD 2,704.52 | USD 4,852.59 | 42.04% | 0.8132 ± 0.0085 |
+| **Random Forest (tuned)** | **0.8978** | **USD 2,410.63** | **USD 4,333.05** | 31.07% | **0.8416 ± 0.0184** |
+
+Best RF params: `max_depth=8`, `max_features=0.6`, `min_samples_leaf=4`, `n_estimators=300`.
+
+**Key takeaways**
+- The default RF **overfits** (train R² ≈ 0.974 vs CV R² ≈ 0.813) and is worse than linear on cross-validation.
+- The tuned RF wins overall: **CV R² 0.8416 vs 0.8211**, test R² 0.8978 vs 0.8834, and lower MAE/RMSE.
+- RF is much better for **smokers** (MAE USD 2,567 vs 4,753) and **high charges** (>USD 40k: 3,535 vs 5,713).
+- Linear is slightly better for **non-smokers** (MAE USD 2,273 vs 2,365) and **low charges** (<USD 10k MAPE 36.84% vs 45.19%), which is why its overall MAPE is lower.
+- RF importance is concentrated in smoking: `smoker_bmi` 56.9% + `smoker_yes` 24.3% ≈ **81%**.
+- A raw-feature RF (without `smoker_bmi`) still reaches test R² **0.8924**, so the model learns the interaction on its own.
+
+![Random Forest comparison](assets/model_comparison.png)
+
+**Verdict:** keep the linear model as the interpretable baseline and the tuned RF as the accuracy benchmark.
+
+---
+
 ## Project Structure
 
 ```
@@ -163,6 +191,7 @@ medical-insurance-regression/
     ├── heatmap.png
     ├── categorical_boxplots.png
     ├── smoker_bmi_interaction.png
+    ├── model_comparison.png
     ├── actual_vs_predicted.png
     ├── residuals_vs_predicted.png
     └── residual_diagnostics.png
@@ -223,7 +252,7 @@ print(model.predict(person))
 - Model `log(charges)` to reduce skew, then back-transform with a smearing correction.
 - Add `smoker × age` or BMI binning.
 - Try **Ridge/Lasso** to regularize and compare against OLS.
-- Compare with tree-based models (Random Forest, Gradient Boosting).
+- Already benchmarked against Random Forest; next, try Gradient Boosting / XGBoost.
 - Validate on an external insurance dataset.
 
 ---
